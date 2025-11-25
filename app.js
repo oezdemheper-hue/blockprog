@@ -731,7 +731,7 @@ function advanceParallelChunks(autoPlay = false) {
   const chunk = executionState.chunks[executionState.chunkIndex];
   
   try {
-    const worker = new Worker(new URL('chunk-worker.js', import.meta.url).href);
+    const worker = new Worker('chunk-worker.js');
     
     worker.onmessage = (e) => {
       const { success, canvasOps } = e.data;
