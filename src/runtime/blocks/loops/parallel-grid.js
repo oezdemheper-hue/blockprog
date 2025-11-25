@@ -8,6 +8,7 @@ register("parallel-grid", function* handleParallelGrid(api) {
   const chunkHeight = Math.max(1, Number(api.evaluate(api.block.state.chunkHeight, 1)) || 1);
   const xVar = api.block.state.xVar || "chunkX";
   const yVar = api.block.state.yVar || "chunkY";
+  
   for (let chunkX = 0; chunkX < totalWidth; chunkX += chunkWidth) {
     for (let chunkY = 0; chunkY < totalHeight; chunkY += chunkHeight) {
       api.scope.pushFrame("chunk");
