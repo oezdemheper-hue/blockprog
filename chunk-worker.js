@@ -6,8 +6,7 @@ function safeImport(path) {
   try {
     importScripts(path);
   } catch (error) {
-    console.error(`Worker could not load ${path}:`, error);
-    throw error;
+    console.error(`Worker load error ${path}:`, error);
   }
 }
 
@@ -34,40 +33,38 @@ safeImport("src/runtime.js");
 const createRunner = workerContext.createRunner;
 
 self.onmessage = (event) => {
-  const { ast, chunk, options } = event.data;
+  const { id, ast, chunk } = event.data;
   
-  try {
-    if (!chunk || !chunk.xVar) {
-      self.postMessage({ success: false, error: 'Invalid chunk definition' });
-      return;
-    }
+  if (!chunk || !chunk.xVar) {
+    self.postMessage({ id, success: false, error: 'Invalid chunk' });
+    return;
+  }
 
-    const runner = createRunner(ast, options || {});
+  try {
+    const runner = createRunner(ast, { maxSteps: Infinity, fastMode: true });
     
-    // Set chunk variables in global scope
+    // Set chunk variables
     runner.context.scope.set(chunk.xVar, chunk.x);
     runner.context.scope.set(chunk.yVar, chunk.y);
     runner.context.scope.set("chunkWidth", chunk.chunkWidth);
     runner.context.scope.set("chunkHeight", chunk.chunkHeight);
     
-    // Execute the entire chunk
+    // Execute chunk completely
     for (const step of runner) {
-      // Just iterate through all steps
+      // Just drain
     }
     
-    // Return results
+    // Send canvas ops back immediately for live drawing
     self.postMessage({
+      id,
       success: true,
-      result: {
-        chunk,
-        canvasOps: runner.context.canvasBuffer || [],
-        output: runner.context.runtime.output || [],
-        errors: runner.context.runtime.errors || [],
-        steps: runner.context.counters.steps || 0
-      }
+      chunk,
+      canvasOps: runner.context.canvasBuffer || [],
+      steps: runner.context.counters.steps || 0
     });
   } catch (error) {
     self.postMessage({
+      id,
       success: false,
       error: error?.message || String(error)
     });
