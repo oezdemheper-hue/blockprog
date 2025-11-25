@@ -1,15 +1,14 @@
 {
-  "name": "lernprog-block-editor",
+  "name": "blogprog-block-editor",
   "version": "1.0.0",
   "description": "Visual block-based programming editor for learning",
-  "type": "module",
   "scripts": {
-    "start": "npx serve . -l 5000 --no-clipboard --no-port-switching"
+    "start": "node server.js"
   },
   "keywords": ["education", "visual-programming", "blocks"],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "serve": "^14.2.1"
+    "express": "^4.18.2"
   }
 }
