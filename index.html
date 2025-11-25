@@ -3,13 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LernProg – Block Editor</title>
+    <title>blogProg – Block Editor</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="top-bar">
-      <h1>LernProg – Baustein Editor</h1>
-      <p class="subtitle">Baue klassische Programmierstrukturen durch Lego-artige Blöcke zusammen.</p>
+      <div class="top-bar-content">
+        <div>
+          <h1 id="app-title">blogProg – Baustein Editor</h1>
+          <p class="subtitle" id="app-subtitle">Baue klassische Programmierstrukturen durch Lego-artige Blöcke zusammen.</p>
+        </div>
+        <div class="language-selector">
+          <select id="language-select">
+            <option value="de">Deutsch</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+      </div>
     </header>
     <main class="layout">
       <section class="palette" aria-label="Blockpalette">
@@ -33,10 +43,7 @@
               <span id="speed-value">0.35s</span>
             </label>
             <button id="export-workspace" type="button">Export JSON</button>
-            <label class="file-button">
-              Import JSON
-              <input id="import-workspace" type="file" accept="application/json" hidden />
-            </label>
+            <button id="import-examples" type="button" class="file-button">Import JSON</button>
           </div>
         </div>
         <div id="workspace" class="workspace-canvas" aria-live="polite"></div>
@@ -78,6 +85,7 @@
         <div class="palette-blocks"></div>
       </article>
     </template>
+    <script src="src/i18n.js"></script>
     <script src="src/palette-data.js"></script>
     <script src="src/runtime/block-registry.js"></script>
     <script src="src/runtime/block-loader.js"></script>
@@ -87,6 +95,7 @@
     <script src="src/register.js"></script>
     <script src="src/workspace.js"></script>
     <script src="src/palette-ui.js"></script>
+    <script src="src/examples-modal.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

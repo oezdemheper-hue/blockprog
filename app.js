@@ -1,4 +1,5 @@
 var LernProg = window.LernProg || (window.LernProg = {});
+const i18n = LernProg.i18n;
 const renderPaletteFn = LernProg.renderPalette;
 const WorkspaceCtor = LernProg.Workspace;
 const createRunnerFn = LernProg.createRunner;
@@ -7,6 +8,7 @@ const createCanvasControllerFn = LernProg.createCanvasController;
 const generateCodeDataFn = LernProg.generateCodeData;
 const renderCodePreviewFn = LernProg.renderCodePreview;
 const renderRegisterFn = LernProg.renderRegister;
+const createExamplesModalFn = LernProg.createExamplesModal;
 
 if (
   !renderPaletteFn ||
@@ -15,9 +17,10 @@ if (
   !createCanvasControllerFn ||
   !generateCodeDataFn ||
   !renderCodePreviewFn ||
-  !renderRegisterFn
+  !renderRegisterFn ||
+  !createExamplesModalFn
 ) {
-  throw new Error("LernProg Module unvollständig geladen.");
+  throw new Error("blogProg Module unvollständig geladen.");
 }
 
 let elements = null;
@@ -46,6 +49,22 @@ window.addEventListener("DOMContentLoaded", () => {
   });
 });
 
+function updateUITexts() {
+  const appTitle = document.getElementById("app-title");
+  const appSubtitle = document.getElementById("app-subtitle");
+  if (appTitle) appTitle.textContent = `${i18n.t('appTitle')} – ${i18n.t('appTitle')} Editor`;
+  if (appSubtitle) appSubtitle.textContent = i18n.t('appSubtitle');
+  
+  if (elements) {
+    if (elements.resetButton) elements.resetButton.textContent = i18n.t('resetAll');
+    if (elements.runButton) elements.runButton.textContent = i18n.t('runProgram');
+    if (elements.stepButton) elements.stepButton.textContent = i18n.t('step');
+    if (elements.exportButton) elements.exportButton.textContent = i18n.t('exportJSON');
+    if (elements.importButton) elements.importButton.textContent = i18n.t('importJSON');
+    if (elements.clearCanvasButton) elements.clearCanvasButton.textContent = i18n.t('clearCanvas');
+  }
+}
+
 function init() {
   elements = {
     paletteContainer: document.getElementById("palette-categories"),
@@ -58,14 +77,15 @@ function init() {
     speedControl: document.getElementById("speed-control"),
     speedValue: document.getElementById("speed-value"),
     exportButton: document.getElementById("export-workspace"),
-    importInput: document.getElementById("import-workspace"),
+    importButton: document.getElementById("import-examples"),
     runtimeStatus: document.getElementById("runtime-status"),
     runtimeOutput: document.getElementById("runtime-output"),
     registerContainer: document.getElementById("register"),
     stepDescription: document.getElementById("step-description"),
     clearCanvasButton: document.getElementById("clear-canvas"),
     visualCanvas: document.getElementById("visual-canvas"),
-    fastModeToggle: document.getElementById("fast-mode-toggle")
+    fastModeToggle: document.getElementById("fast-mode-toggle"),
+    languageSelect: document.getElementById("language-select")
   };
   autoStepDelay = Number(elements.speedControl?.value || 350);
   workspace = new WorkspaceCtor(elements.workspaceRoot, { onChange: () => updatePreview() });
@@ -82,6 +102,7 @@ function init() {
   updateFastModeUI();
   canvasController?.reset();
   updatePreview();
+  updateUITexts();
 }
 
 function bindUI() {
@@ -102,7 +123,18 @@ function bindUI() {
     }
   });
   elements.exportButton?.addEventListener("click", handleExportWorkspace);
-  elements.importInput?.addEventListener("change", handleImportWorkspace);
+  elements.importButton?.addEventListener("click", () => {
+    const modal = createExamplesModalFn((data) => {
+      if (workspace && data) {
+        if (workspace.load(data)) {
+          elements.runtimeStatus.textContent = i18n.t('ready');
+          elements.runtimeOutput.textContent = "# Imported successfully.";
+          updatePreview();
+        }
+      }
+    });
+    document.body.appendChild(modal);
+  });
   elements.clearCanvasButton?.addEventListener("click", () => canvasController?.reset());
   elements.fastModeToggle?.addEventListener("change", () => {
     fastModeEnabled = Boolean(elements.fastModeToggle.checked);
@@ -111,6 +143,10 @@ function bindUI() {
       stopAutoPlay();
       executionState = null;
     }
+  });
+  elements.languageSelect?.addEventListener("change", (e) => {
+    i18n.setLanguage(e.target.value);
+    updateUITexts();
   });
 }
 

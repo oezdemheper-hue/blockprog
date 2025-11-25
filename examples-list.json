@@ -1,0 +1,12 @@
+[
+  {"name": "Mandelbrot Set", "filename": "mandelbrot.json"},
+  {"name": "Mandelbrot Complex", "filename": "mandelbrot-complex.json"},
+  {"name": "Mandelbrot Parallel", "filename": "mandelbrot_parallel.json"},
+  {"name": "Plasma", "filename": "plasma.json"},
+  {"name": "Turmite", "filename": "turmite.json"},
+  {"name": "Swarm", "filename": "swarm.json"},
+  {"name": "LavaLampe", "filename": "lavalampe.json"},
+  {"name": "Dictionary", "filename": "dictionary.json"},
+  {"name": "Complex", "filename": "complex.json"},
+  {"name": "Map Test", "filename": "map-test.json"}
+]
