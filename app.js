@@ -198,15 +198,22 @@ function prepareExecution(autoPlay) {
   if (!workspace || !elements) return false;
   const ast = workspace.read();
   if (!ast.length) {
-    elements.runtimeStatus.textContent = "Keine Blöcke";
-    elements.runtimeOutput.textContent = "# Noch keine Blöcke platziert.";
+    elements.runtimeStatus.textContent = i18n.t('noBlocksPlaced');
+    elements.runtimeOutput.textContent = i18n.t('noBlocks');
     renderRegisterFn(elements.registerContainer, []);
-    elements.stepDescription.textContent = "Keine Ausführung vorbereitet.";
+    elements.stepDescription.textContent = i18n.t('noExecutionPrepared');
     executionState = null;
     return false;
   }
   stopAutoPlay();
   canvasController?.reset();
+  
+  // Prüfe auf Parallel-Grid Blocks auch im normalen Modus
+  if (hasParallelGridBlock(ast)) {
+    prepareParallelExecution(ast, autoPlay);
+    return true;
+  }
+  
   const runner = createRunnerFn(ast, { maxSteps: MAX_TRACE_STEPS, captureSnapshots: true });
   executionState = {
     mode: autoPlay ? "auto" : "step",
@@ -216,12 +223,51 @@ function prepareExecution(autoPlay) {
     truncated: false,
     lastStep: null
   };
-  elements.runtimeStatus.textContent = autoPlay ? "Automatik bereit" : "Schrittbereit";
-  elements.runtimeOutput.textContent = "# Trace wird während der Ausführung erzeugt…";
-  elements.stepDescription.textContent = "Noch keine Schritte ausgeführt.";
+  elements.runtimeStatus.textContent = autoPlay ? i18n.t('autoPlayReady') : i18n.t('stepReady');
+  elements.runtimeOutput.textContent = i18n.t('traceGenerating');
+  elements.stepDescription.textContent = i18n.t('noSteps');
   renderRegisterFn(elements.registerContainer, []);
   highlightBlock(null);
   return true;
+}
+
+function prepareParallelExecution(ast, autoPlay) {
+  const parallelBlock = findParallelGridBlock(ast);
+  if (!parallelBlock) return prepareExecution(autoPlay);
+  
+  // Parameter aus Block
+  const totalWidth = Number(parallelBlock.state.width || 320);
+  const totalHeight = Number(parallelBlock.state.height || 240);
+  const chunkWidth = Math.max(1, Number(parallelBlock.state.chunkWidth || 4));
+  const chunkHeight = Math.max(1, Number(parallelBlock.state.chunkHeight || 4));
+  const xVar = parallelBlock.state.xVar || "chunkX";
+  const yVar = parallelBlock.state.yVar || "chunkY";
+  
+  // Alle Chunks vorbereiten
+  const chunks = [];
+  for (let x = 0; x < totalWidth; x += chunkWidth) {
+    for (let y = 0; y < totalHeight; y += chunkHeight) {
+      chunks.push({ x, y, xVar, yVar, chunkWidth, chunkHeight });
+    }
+  }
+  
+  executionState = {
+    mode: autoPlay ? "parallel-auto" : "parallel-step",
+    ast,
+    chunks,
+    chunkIndex: 0,
+    totalChunks: chunks.length,
+    finished: false,
+    workers: [],
+    lastStep: null,
+    currentChunk: null
+  };
+  
+  elements.runtimeStatus.textContent = autoPlay ? i18n.t('autoPlayReady') : i18n.t('stepReady');
+  elements.runtimeOutput.textContent = i18n.t('parallelChunksRunning');
+  elements.stepDescription.textContent = `${i18n.t('parallelChunkProgress').replace('{{completed}}', '0').replace('{{total}}', chunks.length).replace('{{percent}}', '0')}`;
+  renderRegisterFn(elements.registerContainer, []);
+  highlightBlock(null);
 }
 
 function runFastProgram() {
