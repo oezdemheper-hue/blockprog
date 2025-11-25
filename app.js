@@ -159,7 +159,7 @@ function updateFastModeUI() {
   if (!elements) return;
   if (elements.stepButton) {
     elements.stepButton.disabled = fastModeEnabled;
-    elements.stepButton.title = fastModeEnabled ? "Im Schnellmodus nicht verfügbar" : "";
+    elements.stepButton.title = fastModeEnabled ? i18n.t('stepNotAvailable') : "";
   }
   if (elements.fastModeToggle) {
     elements.fastModeToggle.checked = fastModeEnabled;
@@ -228,10 +228,10 @@ function runFastProgram() {
   if (!workspace || !elements) return;
   const ast = workspace.read();
   if (!ast.length) {
-    elements.runtimeStatus.textContent = "Keine Blöcke";
-    elements.runtimeOutput.textContent = "# Noch keine Blöcke platziert.";
+    elements.runtimeStatus.textContent = i18n.t('noBlocksPlaced');
+    elements.runtimeOutput.textContent = i18n.t('noBlocks');
     renderRegisterFn(elements.registerContainer, []);
-    elements.stepDescription.textContent = "Keine Ausführung vorbereitet.";
+    elements.stepDescription.textContent = i18n.t('noExecutionPrepared');
     executionState = null;
     return;
   }
@@ -284,8 +284,8 @@ function findParallelGridBlock(blocks) {
 }
 
 function runParallelChunks(ast) {
-  elements.runtimeStatus.textContent = "Parallele Chunk-Verarbeitung startet…";
-  elements.runtimeOutput.textContent = "# Chunks laufen parallel auf Workern…";
+  elements.runtimeStatus.textContent = i18n.t('parallelChunksStarting');
+  elements.runtimeOutput.textContent = i18n.t('parallelChunksRunning');
   executionState = { mode: "parallel", finished: false };
   
   const parallelBlock = findParallelGridBlock(ast);
@@ -333,7 +333,7 @@ function runParallelChunks(ast) {
         chunkWorkers.forEach(w => {
           try { w.terminate(); } catch (e) {}
         });
-        elements.runtimeStatus.textContent = "Parallele Verarbeitung abgeschlossen";
+        elements.runtimeStatus.textContent = i18n.t('parallelChunksFinished');
         finalizeFastRun({ trace: null });
       }
       return;
@@ -352,7 +352,11 @@ function runParallelChunks(ast) {
       
       completed++;
       const percent = Math.round((completed / totalChunks) * 100);
-      elements.runtimeStatus.textContent = `Parallele Chunks: ${completed}/${totalChunks} (${percent}%)`;
+      const progressText = i18n.t('parallelChunkProgress')
+        .replace('{{completed}}', completed)
+        .replace('{{total}}', totalChunks)
+        .replace('{{percent}}', percent);
+      elements.runtimeStatus.textContent = progressText;
       
       // Nächsten Chunk zuweisen
       if (chunkIndex < chunks.length) {
@@ -362,7 +366,7 @@ function runParallelChunks(ast) {
         chunkWorkers.forEach(w => {
           try { w.terminate(); } catch (e) {}
         });
-        elements.runtimeStatus.textContent = "Parallele Verarbeitung abgeschlossen";
+        elements.runtimeStatus.textContent = i18n.t('parallelChunksFinished');
         finalizeFastRun({ trace: null });
       }
     };
@@ -391,8 +395,8 @@ function runParallelChunks(ast) {
 }
 
 function runFastProgramFallback(ast, options) {
-  elements.runtimeStatus.textContent = workerFailed ? "Fallback Schnellmodus…" : "Schnellmodus läuft…";
-  elements.runtimeOutput.textContent = "# Schnellmodus: Berechne Ergebnis…";
+  elements.runtimeStatus.textContent = workerFailed ? i18n.t('fallbackFastMode') : i18n.t('fastModeRunning');
+  elements.runtimeOutput.textContent = i18n.t('fastModeCalculating');
 
   const runner = createRunnerFn(ast, options);
   executionState = { mode: "fast", runner, finished: false, lastStep: null };
@@ -422,7 +426,8 @@ function runFastProgramFallback(ast, options) {
           canvasOps.push(...value.canvasOps);
         }
         if (steps >= nextProgressUpdate) {
-          elements.runtimeStatus.textContent = `Schnellmodus läuft… Schritt ${steps}`;
+          const stepText = `${i18n.t('fastModeRunning')} ${i18n.t('step')} ${steps}`;
+          elements.runtimeStatus.textContent = stepText;
           nextProgressUpdate += FAST_PROGRESS_INTERVAL;
         }
         iterations += 1;
@@ -449,7 +454,7 @@ function updateFastModeOutput(result) {
   };
   updateOutputFromStep(fallback);
   renderRegisterFn(elements.registerContainer, []);
-  elements.stepDescription.textContent = fallback.errors.length ? "Fehler im Schnellmodus" : "Schnellmodus ausgeführt.";
+  elements.stepDescription.textContent = fallback.errors.length ? i18n.t('fastModeError') : i18n.t('fastModeExecuted');
 }
 
 function finalizeFastRun({ trace, error }) {

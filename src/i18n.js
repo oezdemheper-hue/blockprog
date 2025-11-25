@@ -221,6 +221,18 @@ LernProg.i18n = {
       then: 'Wenn wahr',
       otherwise: 'Sonst',
       chunkBody: 'Chunk Körper',
+      
+      // Additional runtime strings
+      executionTooManySteps: 'Ausführung abgebrochen: zu viele Schritte (Limit 5000000).',
+      executionStepLimit: 'Ausführung abgebrochen: Schrittelimit von {{limit}} erreicht.',
+      unsupportedBlockType: 'Blocktyp "{{type}}" wird noch nicht unterstützt.',
+      unknownBlock: 'Unbekannter Block',
+      parallelChunksStarting: 'Parallele Chunk-Verarbeitung startet…',
+      parallelChunksRunning: 'Chunks laufen parallel auf Workern…',
+      parallelChunkProgress: 'Parallele Chunks: {{completed}}/{{total}} ({{percent}}%)',
+      parallelChunksFinished: 'Parallele Verarbeitung abgeschlossen',
+      autoPlayRunning: 'Automatik läuft…',
+      commentPlaceholder: 'Kommentar',
     },
     en: {
       appTitle: 'blogProg',
@@ -439,6 +451,18 @@ LernProg.i18n = {
       then: 'If true',
       otherwise: 'Else',
       chunkBody: 'Chunk body',
+      
+      // Additional runtime strings
+      executionTooManySteps: 'Execution stopped: too many steps (limit 5000000).',
+      executionStepLimit: 'Execution stopped: step limit of {{limit}} reached.',
+      unsupportedBlockType: 'Block type "{{type}}" not yet supported.',
+      unknownBlock: 'Unknown block',
+      parallelChunksStarting: 'Parallel chunk processing starting…',
+      parallelChunksRunning: 'Chunks running in parallel on workers…',
+      parallelChunkProgress: 'Parallel chunks: {{completed}}/{{total}} ({{percent}}%)',
+      parallelChunksFinished: 'Parallel processing completed',
+      autoPlayRunning: 'Auto-play running…',
+      commentPlaceholder: 'Comment',
     }
   },
 
