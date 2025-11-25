@@ -237,6 +237,13 @@ function runFastProgram() {
   }
   stopAutoPlay();
   canvasController?.reset();
+  
+  // Check für Parallel-Grid Blocks
+  if (hasParallelGridBlock(ast)) {
+    runParallelChunks(ast);
+    return;
+  }
+  
   const options = { fastMode: true, captureOutputs: false, maxSteps: MAX_TRACE_STEPS };
   const worker = getWorkerClient();
   if (worker) {
@@ -255,6 +262,132 @@ function runFastProgram() {
     return;
   }
   runFastProgramFallback(ast, options);
+}
+
+function hasParallelGridBlock(blocks) {
+  for (const block of blocks) {
+    if (block.type === "parallel-grid") return true;
+    if (block.children?.length && hasParallelGridBlock(block.children)) return true;
+  }
+  return false;
+}
+
+function findParallelGridBlock(blocks) {
+  for (const block of blocks) {
+    if (block.type === "parallel-grid") return block;
+    if (block.children?.length) {
+      const found = findParallelGridBlock(block.children);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function runParallelChunks(ast) {
+  elements.runtimeStatus.textContent = "Parallele Chunk-Verarbeitung startet…";
+  elements.runtimeOutput.textContent = "# Chunks laufen parallel auf Workern…";
+  executionState = { mode: "parallel", finished: false };
+  
+  const parallelBlock = findParallelGridBlock(ast);
+  if (!parallelBlock) {
+    runFastProgramFallback(ast, { fastMode: true });
+    return;
+  }
+  
+  const NUM_WORKERS = Math.min(4, navigator.hardwareConcurrency || 2);
+  let chunkWorkers = [];
+  
+  try {
+    for (let i = 0; i < NUM_WORKERS; i++) {
+      chunkWorkers.push(new Worker("chunk-worker.js"));
+    }
+  } catch (e) {
+    console.warn("Web Workers nicht verfügbar, nutze Fallback");
+    runFastProgramFallback(ast, { fastMode: true });
+    return;
+  }
+  
+  // Chunk-Parameter aus Block
+  const totalWidth = Number(parallelBlock.state.width || 320);
+  const totalHeight = Number(parallelBlock.state.height || 240);
+  const chunkWidth = Math.max(1, Number(parallelBlock.state.chunkWidth || 4));
+  const chunkHeight = Math.max(1, Number(parallelBlock.state.chunkHeight || 4));
+  const xVar = parallelBlock.state.xVar || "chunkX";
+  const yVar = parallelBlock.state.yVar || "chunkY";
+  
+  // Alle Chunks generieren
+  const chunks = [];
+  for (let x = 0; x < totalWidth; x += chunkWidth) {
+    for (let y = 0; y < totalHeight; y += chunkHeight) {
+      chunks.push({ x, y, xVar, yVar, chunkWidth, chunkHeight });
+    }
+  }
+  
+  let completed = 0;
+  let chunkIndex = 0;
+  const totalChunks = chunks.length;
+  
+  const assignNextChunk = (workerIndex) => {
+    if (chunkIndex >= chunks.length) {
+      if (completed === chunks.length) {
+        chunkWorkers.forEach(w => {
+          try { w.terminate(); } catch (e) {}
+        });
+        elements.runtimeStatus.textContent = "Parallele Verarbeitung abgeschlossen";
+        finalizeFastRun({ trace: null });
+      }
+      return;
+    }
+    
+    const chunk = chunks[chunkIndex++];
+    const worker = chunkWorkers[workerIndex];
+    
+    worker.onmessage = (e) => {
+      const { success, canvasOps } = e.data;
+      
+      // LIVE Canvas Update wenn Chunk fertig ist
+      if (success && canvasOps?.length) {
+        canvasController?.apply(canvasOps);
+      }
+      
+      completed++;
+      const percent = Math.round((completed / totalChunks) * 100);
+      elements.runtimeStatus.textContent = `Parallele Chunks: ${completed}/${totalChunks} (${percent}%)`;
+      
+      // Nächsten Chunk zuweisen
+      if (chunkIndex < chunks.length) {
+        assignNextChunk(workerIndex);
+      } else if (completed === chunks.length) {
+        // Alle fertig
+        chunkWorkers.forEach(w => {
+          try { w.terminate(); } catch (e) {}
+        });
+        elements.runtimeStatus.textContent = "Parallele Verarbeitung abgeschlossen";
+        finalizeFastRun({ trace: null });
+      }
+    };
+    
+    worker.onerror = () => {
+      console.error("Chunk Worker error");
+      completed++;
+      if (chunkIndex < chunks.length) {
+        assignNextChunk(workerIndex);
+      } else if (completed === chunks.length) {
+        chunkWorkers.forEach(w => {
+          try { w.terminate(); } catch (e) {}
+        });
+        finalizeFastRun({ trace: null });
+      }
+    };
+    
+    // Chunk absenden - dieser Worker führt ihn aus
+    worker.postMessage({ id: chunkIndex, ast, chunk });
+  };
+  
+  // Alle Worker parallel mit Chunks starten
+  for (let i = 0; i < Math.min(NUM_WORKERS, chunks.length); i++) {
+    assignNextChunk(i);
+  }
 }
 
 function runFastProgramFallback(ast, options) {
