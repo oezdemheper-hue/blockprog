@@ -623,9 +623,16 @@ function createWorkerClient() {
 }
 
 function startAutoPlay() {
-  if (!executionState?.runner) return;
   stopAutoPlay();
-  elements.runtimeStatus.textContent = "Automatik läuft…";
+  
+  if (executionState?.mode?.startsWith('parallel')) {
+    // Parallele Auto-Play - alle Chunks gleichzeitig starten
+    advanceParallelChunks(true);
+    return;
+  }
+  
+  if (!executionState?.runner) return;
+  elements.runtimeStatus.textContent = i18n.t('autoPlayRunning');
   const playNext = () => {
     if (!executionState || executionState.finished) return;
     const advanced = advanceRunner();
@@ -647,36 +654,53 @@ function applyStep(step) {
   highlightBlock(step.blockId);
   renderRegisterFn(elements.registerContainer, step.snapshot);
   updateOutputFromStep(step);
-  canvasController?.apply(step.canvasOps);
+  if (!executionState?.mode?.startsWith('parallel')) {
+    canvasController?.apply(step.canvasOps);
+  }
   elements.stepDescription.textContent = step.description;
-  elements.runtimeStatus.textContent = `Schritt ${executionState.stepIndex + 1}`;
+  if (!executionState?.mode?.startsWith('parallel')) {
+    elements.runtimeStatus.textContent = `Schritt ${executionState.stepIndex + 1}`;
+  }
 }
 
 function finishExecution() {
   stopAutoPlay();
   if (!executionState) return;
   executionState.finished = true;
+  
+  const isParallel = executionState.mode?.startsWith('parallel');
   const lastStep = executionState.lastStep;
   const ctx = executionState.runner?.context;
   const hasErrors = Boolean(lastStep?.errors?.length || ctx?.runtime?.errors?.length);
   const truncated = Boolean(ctx?.truncated);
-  executionState.truncated = truncated;
-  elements.runtimeStatus.textContent = hasErrors ? "Fehler" : truncated ? "Fertig (Limit)" : "Fertig";
-  if (ctx && (!lastStep || ctx.runtime.errors.length)) {
-    const fallback = lastStep || {
-      output: ctx.runtime.output || [],
-      errors: ctx.runtime.errors || [],
-      snapshot: ctx.scope?.snapshot ? ctx.scope.snapshot() : [],
-      canvasOps: [],
-      description: truncated ? "Limit erreicht" : "Fertig"
-    };
-    updateOutputFromStep(fallback);
-    renderRegisterFn(elements.registerContainer, fallback.snapshot || []);
+  
+  if (!isParallel) {
+    executionState.truncated = truncated;
+    elements.runtimeStatus.textContent = hasErrors ? i18n.t('executionError') : truncated ? i18n.t('limitReached') : i18n.t('executionFinished');
+    if (ctx && (!lastStep || ctx.runtime.errors.length)) {
+      const fallback = lastStep || {
+        output: ctx.runtime.output || [],
+        errors: ctx.runtime.errors || [],
+        snapshot: ctx.scope?.snapshot ? ctx.scope.snapshot() : [],
+        canvasOps: [],
+        description: truncated ? "Limit erreicht" : "Fertig"
+      };
+      updateOutputFromStep(fallback);
+      renderRegisterFn(elements.registerContainer, fallback.snapshot || []);
+    }
+  } else {
+    elements.runtimeStatus.textContent = i18n.t('parallelChunksFinished');
   }
+  
   highlightBlock(null);
 }
 
 function advanceRunner() {
+  // Parallele Chunk-Verarbeitung im Step-Modus
+  if (executionState?.mode?.startsWith('parallel')) {
+    return advanceParallelChunks(false);
+  }
+  
   if (!executionState?.runner) return false;
   let value;
   let done = false;
@@ -695,6 +719,81 @@ function advanceRunner() {
   executionState.stepIndex += 1;
   executionState.lastStep = value;
   applyStep(value);
+  return true;
+}
+
+function advanceParallelChunks(autoPlay = false) {
+  if (!executionState?.chunks || executionState.chunkIndex >= executionState.chunks.length) {
+    finishExecution();
+    return false;
+  }
+  
+  const chunk = executionState.chunks[executionState.chunkIndex];
+  
+  try {
+    const worker = new Worker('chunk-worker.js');
+    
+    worker.onmessage = (e) => {
+      const { success, canvasOps } = e.data;
+      
+      // Canvas LIVE Update
+      if (success && canvasOps?.length) {
+        canvasController?.apply(canvasOps);
+      }
+      
+      executionState.chunkIndex++;
+      const percent = Math.round((executionState.chunkIndex / executionState.totalChunks) * 100);
+      const progressText = i18n.t('parallelChunkProgress')
+        .replace('{{completed}}', executionState.chunkIndex)
+        .replace('{{total}}', executionState.totalChunks)
+        .replace('{{percent}}', percent);
+      elements.runtimeStatus.textContent = progressText;
+      
+      // Create synthetic step for UI
+      const step = {
+        blockId: null,
+        description: `Chunk ${executionState.chunkIndex}/${executionState.totalChunks}`,
+        output: [],
+        errors: [],
+        snapshot: [],
+        canvasOps: canvasOps || []
+      };
+      executionState.stepIndex++;
+      executionState.lastStep = step;
+      applyStep(step);
+      
+      worker.terminate();
+      
+      // Nächster Chunk
+      if (executionState.chunkIndex < executionState.totalChunks) {
+        if (autoPlay) {
+          autoPlayHandle = setTimeout(() => advanceParallelChunks(true), autoStepDelay);
+        } else {
+          // Im Step-Modus: nur ein Chunk pro Step
+        }
+      } else {
+        finishExecution();
+      }
+    };
+    
+    worker.onerror = () => {
+      worker.terminate();
+      executionState.chunkIndex++;
+      if (executionState.chunkIndex < executionState.totalChunks) {
+        if (autoPlay) {
+          autoPlayHandle = setTimeout(() => advanceParallelChunks(true), 100);
+        }
+      } else {
+        finishExecution();
+      }
+    };
+    
+    worker.postMessage({ id: executionState.chunkIndex, ast: executionState.ast, chunk });
+  } catch (error) {
+    console.error('Chunk worker error:', error);
+    executionState.chunkIndex++;
+  }
+  
   return true;
 }
 
