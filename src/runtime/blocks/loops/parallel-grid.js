@@ -9,6 +9,14 @@ register("parallel-grid", function* handleParallelGrid(api) {
   const xVar = api.block.state.xVar || "chunkX";
   const yVar = api.block.state.yVar || "chunkY";
   
+  // Mark this as a parallel-grid for fast mode detection
+  api.context._parallelGridActive = true;
+  api.context._parallelGridDef = {
+    totalWidth, totalHeight, chunkWidth, chunkHeight, xVar, yVar,
+    children: api.block.children || []
+  };
+  
+  // In step-by-step mode: execute sequentially with step visibility
   for (let chunkX = 0; chunkX < totalWidth; chunkX += chunkWidth) {
     for (let chunkY = 0; chunkY < totalHeight; chunkY += chunkHeight) {
       api.scope.pushFrame("chunk");
@@ -34,4 +42,6 @@ register("parallel-grid", function* handleParallelGrid(api) {
       return;
     }
   }
+  
+  api.context._parallelGridActive = false;
 });
