@@ -1,6 +1,6 @@
 var LernProg = window.LernProg || (window.LernProg = {});
 
-const EXECUTION_LIMIT = 200000;
+const EXECUTION_LIMIT = 5000000;
 const WHILE_LIMIT = 500;
 const CALL_DEPTH_LIMIT = 50;
 const runtimeFlags = (LernProg.runtimeFlags = LernProg.runtimeFlags || {});
