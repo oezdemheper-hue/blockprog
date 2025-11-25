@@ -49,18 +49,41 @@ self.onmessage = (event) => {
     runner.context.scope.set("chunkWidth", chunk.chunkWidth);
     runner.context.scope.set("chunkHeight", chunk.chunkHeight);
     
-    // Execute chunk completely
+    // Execute chunk with progress feedback every 500 steps
+    let steps = 0;
+    const canvasOps = [];
+    let nextProgressUpdate = 500;
+    
     for (const step of runner) {
-      // Just drain
+      steps += 1;
+      if (step?.canvasOps?.length) {
+        canvasOps.push(...step.canvasOps);
+      }
+      
+      // Send intermediate progress every 500 steps
+      if (steps >= nextProgressUpdate) {
+        self.postMessage({
+          id,
+          success: true,
+          progress: true,
+          steps,
+          chunk,
+          canvasOps: [...canvasOps],
+          intermediate: true
+        });
+        nextProgressUpdate += 500;
+      }
     }
     
-    // Send canvas ops back immediately for live drawing
+    // Send final message when chunk is complete
     self.postMessage({
       id,
       success: true,
+      progress: false,
       chunk,
-      canvasOps: runner.context.canvasBuffer || [],
-      steps: runner.context.counters.steps || 0
+      canvasOps: [...canvasOps],
+      steps,
+      intermediate: false
     });
   } catch (error) {
     self.postMessage({

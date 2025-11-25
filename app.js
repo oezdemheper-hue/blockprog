@@ -389,13 +389,21 @@ function runParallelChunks(ast) {
     const worker = chunkWorkers[workerIndex];
     
     worker.onmessage = (e) => {
-      const { success, canvasOps } = e.data;
+      const { success, canvasOps, steps, intermediate } = e.data;
       
-      // LIVE Canvas Update wenn Chunk fertig ist
+      // LIVE Canvas Update - auch intermediate updates
       if (success && canvasOps?.length) {
         canvasController?.apply(canvasOps);
       }
       
+      // Intermediate progress updates
+      if (intermediate) {
+        const stepText = `${i18n.t('fastModeRunning')} Chunk: ${steps} ${i18n.t('step')}`;
+        elements.runtimeStatus.textContent = stepText;
+        return;
+      }
+      
+      // Final message for this chunk
       completed++;
       const percent = Math.round((completed / totalChunks) * 100);
       const progressText = i18n.t('parallelChunkProgress')
